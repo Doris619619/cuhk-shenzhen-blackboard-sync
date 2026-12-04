@@ -396,11 +396,7 @@ class DownloadSession:
                     stream.read(SNIFF_BYTES).lstrip().removeprefix(b"\xef\xbb\xbf").lstrip().lower()
                 )
             ctype = mimetypes.guess_type(name)[0] or ""
-            if (
-                ctype
-                and not ctype.startswith("text/")
-                and head.startswith((b"<!doctype html", b"<html"))
-            ):
+            if not ctype.startswith("text/") and head.startswith((b"<!doctype html", b"<html")):
                 raise NetworkError(f"下载返回了网页内容：{name}", "检查登录态后重试 bb-sync run")
 
             digest = _file_digest(part)

@@ -2847,6 +2847,37 @@ def test_download_failed_update_response_preserves_old_file(
     assert not list(tmp_path.rglob("*.part"))
 
 
+def test_download_login_html_preserves_extensionless_file(tmp_path: Path) -> None:
+    """HEAD 失效且附件没有扩展名时，登录网页也不能替换已有二进制文件。"""
+    from bb_sync.blackboard.downloader import DownloadSession, build_index
+    from bb_sync.core.errors import NetworkError
+
+    old_body = b"Rar!\x1a\x07\x01\x00old archive"
+    target = tmp_path / "lectures" / "Supplementary File"
+    target.parent.mkdir()
+    target.write_bytes(old_body)
+    request = _FakeRequestContext(
+        head=_FakeAPIResponse(status=401),
+        get=_FakeAPIResponse(
+            status=200,
+            headers={"content-type": "text/html"},
+            body=b"<!doctype html><html>Login required</html>",
+        ),
+    )
+    session = DownloadSession(_FakePage(error=RuntimeError("浏览器下载不可用")), request)
+
+    with pytest.raises(NetworkError):
+        session.download_item(
+            _file_item("Supplementary File"),
+            tmp_path,
+            dry_run=False,
+            index=build_index(tmp_path),
+        )
+
+    assert target.read_bytes() == old_body
+    assert not list(tmp_path.rglob("*.part"))
+
+
 def test_download_locked_update_preserves_old_file_and_retries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
